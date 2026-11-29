@@ -36,7 +36,7 @@ resource "proxmox_virtual_environment_vm" "home_assistant" {
   }
 
   disk {
-    datastore_id = "vms"
+    datastore_id = "local-lvm"
     interface    = "scsi0"
     iothread     = true
     discard      = "on"
