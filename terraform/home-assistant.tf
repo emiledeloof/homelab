@@ -51,4 +51,9 @@ resource "proxmox_virtual_environment_vm" "home_assistant" {
   }
 
   serial_device {}
+
+  lifecycle {
+    # HAOS updates itself; bumping haos_version must not wipe this VM.
+    ignore_changes = [disk[0].import_from]
+  }
 }

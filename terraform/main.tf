@@ -3,6 +3,10 @@ resource "proxmox_download_file" "debian_cloud_img" {
   datastore_id = "local"
   node_name    = "pve"
   url          = "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
+
+  # Don't re-download when "latest" changes upstream; that would replace the
+  # file and force every VM importing it to be recreated.
+  overwrite = false
 }
 
 # Home Assistant OS only ships as .qcow2.xz. Proxmox's download-url API (and so

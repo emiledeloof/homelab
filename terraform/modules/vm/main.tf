@@ -35,6 +35,11 @@ resource "proxmox_virtual_environment_vm" "vm" {
     import_from  = var.image_id
   }
 
+  lifecycle {
+    # The image is only used at creation; a newer image must not rebuild existing VMs.
+    ignore_changes = [disk[0].import_from]
+  }
+
   network_device {
     bridge = "vmbr0"
     model  = "virtio"
@@ -96,9 +101,13 @@ resource "proxmox_virtual_environment_file" "cloud_init_user_data" {
   }
 }
 
-resource "proxmox_download_file" "debian_cloud_img" {
-  content_type = "import"
-  datastore_id = "local"
-  node_name    = "pve"
-  url          = "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
+# This module used to download its own copy of the Debian image (unused; VMs
+# use var.image_id). Every instance managed the same file as the root module,
+# so destroying one would delete the shared image. Forget it without deleting.
+removed {
+  from = proxmox_download_file.debian_cloud_img
+
+  lifecycle {
+    destroy = false
+  }
 }
