@@ -30,7 +30,7 @@ resource "proxmox_virtual_environment_vm" "home_assistant" {
   }
 
   efi_disk {
-    datastore_id      = "vms"
+    datastore_id      = "local-lvm"
     type              = "4m"
     pre_enrolled_keys = false # HAOS doesn't support Secure Boot
   }
