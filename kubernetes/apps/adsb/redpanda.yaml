@@ -17,7 +17,7 @@ spec:
   chart:
     spec:
       chart: redpanda
-      version: ">=5.0.0"
+      version: "26.2.7"
       sourceRef:
         kind: HelmRepository
         name: redpanda
@@ -26,7 +26,7 @@ spec:
     # Single-node homelab mode (disables production multi-node assertions)
     statefulset:
       replicas: 1
-    
+
     # Storage settings using K3s local-path provisioner
     storage:
       persistentVolume:
@@ -42,20 +42,35 @@ spec:
         container:
           max: 1.5Gi
 
-    # Disable external listeners/NodePorts; internal cluster networking only
+    # TLS is on by default and requires cert-manager; plaintext is fine in-cluster
+    tls:
+      enabled: false
+
+    # No NodePort/LoadBalancer service; internal cluster networking only
+    external:
+      enabled: false
+
     listeners:
       kafka:
         external:
           default:
             enabled: false
+      # Disable Schema Registry and HTTP Proxy to save memory (raw Kafka protocol only)
+      schemaRegistry:
+        enabled: false
+      http:
+        enabled: false
 
-    # Disable Schema Registry and HTTP Proxy to save memory if only using raw Kafka protocol
-    schemaRegistry:
-      enabled: false
-    http:
+    config:
+      cluster:
+        # Let Vector create the adsb-telemetry topic on first produce
+        auto_create_topics_enabled: true
+
+    # Redpanda Console is a separate deployment we don't need
+    console:
       enabled: false
 
-    # Disable enterprise/telemetry features
+    # Disable privileged tuning container and monitoring
     tuning:
       tune_aio_events: false
     monitoring:

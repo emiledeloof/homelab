@@ -14,7 +14,8 @@ data:
       readsb_sbs:
         type: socket
         mode: tcp
-        address: "192.168.1.98:30003"
+        # socat sidecar dials readsb and pipes it into this local listener
+        address: "127.0.0.1:30003"
         decoding:
           codec: bytes
 
@@ -74,15 +75,15 @@ data:
         type: kafka
         inputs:
           - parse_sbs
-        bootstrap_servers: "redpanda.streaming.svc.cluster.local:9092"
+        bootstrap_servers: "redpanda.streaming.svc.cluster.local:9093"
         topic: "adsb-telemetry"
         # Key messages by aircraft ICAO so records for the same plane land on the same partition
         key_field: "icao"
         encoding:
           codec: json
-        acknowledgements:
+        librdkafka_options:
           # In homelab single-broker mode, ack from leader is sufficient
-          acks: 1
+          acks: "1"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -117,7 +118,7 @@ spec:
             cpu: 50m
             memory: 32Mi
       - name: vector
-        image: timberio/vector:0.38.0-distroless-libc
+        image: timberio/vector:0.62.0-distroless-libc
         args: ["--config", "/etc/vector/vector.yaml"]
         resources:
           requests:
