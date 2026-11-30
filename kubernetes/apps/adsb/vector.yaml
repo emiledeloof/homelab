@@ -62,14 +62,6 @@ data:
           del(.message)
 
     sinks:
-      # Sink 1: Stdout for testing/debugging
-      console_sink:
-        type: console
-        inputs:
-          - parse_sbs
-        encoding:
-          codec: json
-
       # Redpanda / Kafka Sink
       redpanda_sink:
         type: kafka
@@ -84,6 +76,9 @@ data:
         librdkafka_options:
           # In homelab single-broker mode, ack from leader is sufficient
           acks: "1"
+          # librdkafka buffers up to ~1GB by default; cap it well below the container limit
+          queue.buffering.max.kbytes: "32768"
+          queue.buffering.max.messages: "20000"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -105,11 +100,16 @@ spec:
       containers:
       - name: tcp-proxy
         image: alpine/socat:latest
+        # socat exits when either side drops; loop so a Vector restart (or readsb blip)
+        # doesn't take this container down and push the pod into CrashLoopBackOff
+        command: ["sh", "-c"]
         args:
-          - "-d"
-          - "-d"
-          - "TCP:192.168.1.98:30003,retry=999,interval=2"
-          - "TCP:127.0.0.1:30003,retry=999,interval=2"
+          - |
+            while true; do
+              socat -d -d TCP:192.168.1.98:30003,retry=999,interval=2 TCP:127.0.0.1:30003,retry=999,interval=2
+              echo "socat exited ($?), reconnecting in 2s"
+              sleep 2
+            done
         resources:
           requests:
             cpu: 10m
@@ -126,7 +126,7 @@ spec:
             memory: 64Mi
           limits:
             cpu: 250m
-            memory: 128Mi
+            memory: 256Mi
         volumeMounts:
         - name: config
           mountPath: /etc/vector
