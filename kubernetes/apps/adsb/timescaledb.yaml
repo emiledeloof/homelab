@@ -100,3 +100,68 @@ spec:
       resources:
         requests:
           storage: 30Gi
+---
+# Exposes TimescaleDB on port 5432 of every node (k3s ServiceLB) so Grafana on the Pi can reach it
+apiVersion: v1
+kind: Service
+metadata:
+  name: timescaledb-lan
+  namespace: streaming
+spec:
+  type: LoadBalancer
+  ports:
+  - port: 5432
+    targetPort: 5432
+    name: postgres
+  selector:
+    app: timescaledb
+---
+# Applies sql/migrate.sql (grafana role, compression, retention). The SQL is idempotent.
+# The ConfigMap name carries a content hash (see kustomization.yaml), so editing the SQL
+# changes this Job's spec and Flux recreates it (force annotation, Jobs are immutable).
+#
+# Requires a secret that is NOT stored in git:
+#   kubectl create secret generic timescaledb-grafana -n streaming --from-literal=password='...'
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: timescaledb-migrate
+  namespace: streaming
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: migrate
+        image: timescale/timescaledb:latest-pg16
+        command: ["sh", "-c"]
+        args:
+          - |
+            until pg_isready -h timescaledb -U "$PGUSER" -d telemetry; do sleep 3; done
+            psql -h timescaledb -d telemetry -v grafana_password="$GRAFANA_PASSWORD" -f /sql/migrate.sql
+        env:
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: timescaledb-secret
+              key: POSTGRES_USER
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: timescaledb-secret
+              key: POSTGRES_PASSWORD
+        - name: GRAFANA_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: timescaledb-grafana
+              key: password
+        volumeMounts:
+        - name: sql
+          mountPath: /sql
+      volumes:
+      - name: sql
+        configMap:
+          name: timescaledb-migrate-sql

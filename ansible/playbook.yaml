@@ -131,10 +131,29 @@
               timeInterval: "15s"
               tlsSkipVerify: true
 
+          - name: "ADS-B"
+            uid: "adsb-timescale"
+            type: "grafana-postgresql-datasource"
+            access: "proxy"
+            # timescaledb-lan LoadBalancer service (k3s ServiceLB listens on every node)
+            url: "192.168.1.102:5432"
+            user: "grafana"
+            jsonData:
+              database: "telemetry"
+              sslmode: "disable"
+              timescaledb: true
+              postgresVersion: 1600
+            secureJsonData:
+              # Must match the timescaledb-grafana secret in the streaming namespace
+              password: "{{ timescale_grafana_password }}"
+
         grafana_dashboards:
           - name: "Homelab monitoring"
             dashboard_id: 1860
             datasource: "Prometheus"
+
+        # Custom dashboards (JSON) provisioned from the repo
+        grafana_dashboards_dir: "{{ playbook_dir }}/dashboards"
 
 - name: Deploy Caddy
   hosts: reverse-proxy

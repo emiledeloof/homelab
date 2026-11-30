@@ -15,7 +15,39 @@ data:
         decoding:
           codec: json
 
+    # Each SBS message type carries different fields (1 = callsign, 3 = position,
+    # 4 = velocity, 6 = squawk). Remember the latest non-position fields per aircraft
+    # in memory and attach them to every position row.
+    enrichment_tables:
+      aircraft_state:
+        type: memory
+        # Forget aircraft we haven't heard about in 15 minutes
+        ttl: 900
+        inputs:
+          - state_updates
+
     transforms:
+      state_updates:
+        type: remap
+        inputs:
+          - redpanda_in
+        source: |
+          icao = string(.icao) ?? ""
+          if icao == "" { abort }
+          if .msg_type == 1 && is_string(.callsign) && .callsign != "" {
+            . = set!({}, [icao + ":callsign"], .callsign)
+          } else if .msg_type == 4 {
+            . = set!({}, [icao + ":velocity"], {
+              "ground_speed": .ground_speed,
+              "track": .track,
+              "vertical_rate": .vertical_rate
+            })
+          } else if .msg_type == 6 && is_string(.squawk) && .squawk != "" {
+            . = set!({}, [icao + ":squawk"], .squawk)
+          } else {
+            abort
+          }
+
       filter_and_format:
         type: remap
         inputs:
@@ -24,17 +56,26 @@ data:
           if .msg_type != 3 || is_null(.latitude) || is_null(.longitude) {
             abort
           }
+          icao = to_string!(.icao)
+
+          cs, err = get_enrichment_table_record("aircraft_state", {"key": icao + ":callsign"})
+          if err == null { .callsign = cs.value }
+          vel, err = get_enrichment_table_record("aircraft_state", {"key": icao + ":velocity"})
+          if err == null && is_object(vel.value) { . = merge(., object!(vel.value)) }
+          sq, err = get_enrichment_table_record("aircraft_state", {"key": icao + ":squawk"})
+          if err == null { .squawk = sq.value }
 
           .time = format_timestamp!(parse_timestamp!(.generated_at, "%+"), "%Y-%m-%dT%H:%M:%SZ")
-          .icao = to_string!(.icao)
+          .icao = icao
           .latitude = to_float!(.latitude)
           .longitude = to_float!(.longitude)
-          .altitude = to_int(.altitude) ?? null
-          .ground_speed = to_float(.ground_speed) ?? null
-          .track = to_float(.track) ?? null
-          .vertical_rate = to_int(.vertical_rate) ?? null
-          .callsign = to_string(.callsign) ?? null
-          .squawk = to_string(.squawk) ?? null
+          # to_int/to_float turn null into 0, so keep missing values as NULL explicitly
+          .altitude = if is_null(.altitude) { null } else { to_int(.altitude) ?? null }
+          .ground_speed = if is_null(.ground_speed) { null } else { to_float(.ground_speed) ?? null }
+          .track = if is_null(.track) { null } else { to_float(.track) ?? null }
+          .vertical_rate = if is_null(.vertical_rate) { null } else { to_int(.vertical_rate) ?? null }
+          .callsign = if is_string(.callsign) { .callsign } else { null }
+          .squawk = if is_string(.squawk) { .squawk } else { null }
 
     sinks:
       timescale_out:

@@ -5,3 +5,8 @@ resources:
   - timescaledb.yaml
   - vector-consumer.yaml
   - vector.yaml
+configMapGenerator:
+  - name: timescaledb-migrate-sql
+    namespace: streaming
+    files:
+      - sql/migrate.sql
