@@ -14,17 +14,23 @@
     state: present
     timeout: 60
 
-- name: Wait for Kubernetes API to respond
-  ansible.builtin.wait_for:
-    port: 6443
-    delay: 5
-    timeout: 60
+- name: Wait for Kubernetes API to be ready
+  # An open port 6443 doesn't mean the API (incl. aggregated APIs) can serve requests yet
+  ansible.builtin.command:
+    cmd: kubectl get --raw /readyz --kubeconfig {{ flux_kubeconfig }}
+  register: api_ready
+  retries: 30
+  delay: 10
+  until: api_ready.rc == 0
+  changed_when: false
 
 - name: Check if Flux CD is already installed
   ansible.builtin.command:
-    cmd: kubectl get deployment source-controller -n flux-system --kubeconfig /etc/rancher/k3s/k3s.yaml
+    cmd: kubectl get deployment source-controller -n flux-system --kubeconfig {{ flux_kubeconfig }}
   register: flux_check
-  failed_when: false
+  # Only "not found" means Flux is missing; any other error (API unavailable, auth)
+  # must fail here instead of triggering a re-bootstrap
+  failed_when: flux_check.rc != 0 and 'NotFound' not in flux_check.stderr
   changed_when: false
 
 - name: Bootstrap Flux CD with GitHub repository
