@@ -38,6 +38,8 @@ spec:
     resources:
       cpu:
         cores: 1
+        # Shared VM: don't busy-poll a whole core (Seastar's default) when idle
+        overprovisioned: true
       memory:
         container:
           max: 1.5Gi

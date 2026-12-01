@@ -1,4 +1,5 @@
 - name: Wait for Cloud-Init and update apt cache
+  tags: [base]
   hosts: 
     - kubernetes
     - dns
@@ -25,12 +26,14 @@
         lock_timeout: 180
 
 - name: Deploy DNS server
+  tags: [dns]
   hosts: dns
   become: true
   roles:
     - dnsmasq
 
 - name: Point all VMs to local DNS server
+  tags: [dns, dns-client]
   hosts: 
     - kubernetes
     - dns
@@ -60,6 +63,7 @@
       ansible.builtin.command: netplan apply
 
 - name: Deploy Tailscale
+  tags: [tailscale]
   hosts: tailscale
   become: true
   roles:
@@ -72,12 +76,14 @@
         tailscale_args: ""
 
 - name: Install Node-exporter
+  tags: [monitoring, node-exporter]
   hosts: all
   become: true
   roles: 
     - role: prometheus.prometheus.node_exporter
 
 - name: Install Prometheus on RPI-5
+  tags: [monitoring, prometheus]
   hosts: 
     - monitoring
   become: true
@@ -98,6 +104,7 @@
                 - "localhost:9100"
 
 - name: Install Grafana on RPI-5
+  tags: [monitoring, grafana]
   hosts:
     - monitoring
   become: true
@@ -152,16 +159,30 @@
             dashboard_id: 1860
             datasource: "Prometheus"
 
-        # Custom dashboards (JSON) provisioned from the repo
-        grafana_dashboards_dir: "{{ playbook_dir }}/dashboards"
+  post_tasks:
+    # Copy our own dashboards ourselves: the role's grafana_dashboards_dir code path
+    # breaks on newer ansible-core (regex_replace applied to a list). Do not name this
+    # folder "dashboards": that is the role's default grafana_dashboards_dir and triggers it.
+    # Grafana's file provider (path set by the role) rescans this dir, no restart needed.
+    - name: Provision custom Grafana dashboards from the repo
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/var/lib/grafana/dashboards/{{ item | basename }}"
+        owner: root
+        group: grafana
+        mode: "0644"
+      with_fileglob:
+        - "{{ playbook_dir }}/grafana-dashboards/*.json"
 
 - name: Deploy Caddy
+  tags: [caddy]
   hosts: reverse-proxy
   become: true
   roles: 
     - caddy
 
 - name: Deploy Kubernetes Control plane
+  tags: [k3s, k3s-control-plane, flux]
   hosts: kube-ctl
   become: true
   roles: 
@@ -169,6 +190,7 @@
     - fluxcd
 
 - name: Deploy Kubernetes nodes
+  tags: [k3s, k3s-nodes]
   hosts: kube-nodes
   become: true
   roles:

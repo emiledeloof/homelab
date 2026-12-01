@@ -12,3 +12,4 @@ override.tf.json
 .ssh
 *secrets
 vault.yaml
+.vault_pass

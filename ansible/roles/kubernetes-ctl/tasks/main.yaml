@@ -14,6 +14,11 @@
       tls-san:
         - "{{ ansible_host }}"
         - "{{ inventory_hostname }}"
+      # Keep regular workloads off the control plane: etcd needs low disk latency and
+      # disk-heavy pods (Redpanda, TimescaleDB) here made k3s crash-loop. k3s's own
+      # add-ons (coredns, traefik, metrics-server, local-path) tolerate this taint.
+      node-taint:
+        - "CriticalAddonsOnly=true:NoExecute"
 
 - name: Install and Start K3s Server
   ansible.builtin.shell:
