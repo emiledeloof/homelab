@@ -27,7 +27,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
   }
 
   disk {
-    datastore_id = "vms"
+    datastore_id = var.datastore_id
     interface    = "scsi0"
     iothread     = true
     discard      = "on"
@@ -47,7 +47,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
 
   initialization {
     user_data_file_id = proxmox_virtual_environment_file.cloud_init_user_data.id
-    datastore_id      = "vms"
+    datastore_id      = var.datastore_id
 
     dns {
       servers = ["1.1.1.1", "8.8.8.8"]

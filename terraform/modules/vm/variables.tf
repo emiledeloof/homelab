@@ -43,3 +43,9 @@ variable "username" {
 variable "image_id" {
   type = string
 }
+
+variable "datastore_id" {
+  type        = string
+  default     = "vms"
+  description = "Proxmox datastore for the VM disk and cloud-init drive"
+}
