@@ -5,6 +5,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: ansible
+  cancel-in-progress: false
+
 jobs:
   tofu:
     runs-on: self-hosted
