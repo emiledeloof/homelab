@@ -8,15 +8,49 @@ locals {
   opnsense_wan_connected = false
 }
 
-# Nano image: preinstalled, serial console, no installer.
-resource "proxmox_download_file" "opnsense_img" {
-  content_type            = "import"
-  datastore_id            = "local"
-  node_name               = "pve"
-  url                     = "https://pkg.opnsense.org/releases/${local.opnsense_version}/OPNsense-${local.opnsense_version}-nano-amd64.img.bz2"
-  file_name               = "OPNsense-${local.opnsense_version}-nano-amd64.raw"
-  decompression_algorithm = "bz2"
-  overwrite               = false
+# Nano image: preinstalled, serial console, no installer. It ships as .img.bz2,
+# and Proxmox can't decompress files downloaded for import, so (like the HAOS
+# image in main.tf) fetch it on the PVE host over SSH and convert it to qcow2
+# in the "local" storage's import directory.
+locals {
+  opnsense_img_url  = "https://pkg.opnsense.org/releases/${local.opnsense_version}/OPNsense-${local.opnsense_version}-nano-amd64.img.bz2"
+  opnsense_img_file = "OPNsense-${local.opnsense_version}-nano-amd64.qcow2"
+}
+
+resource "terraform_data" "opnsense_img" {
+  # Bumping opnsense_version re-downloads the image (the VM ignores it).
+  triggers_replace = [local.opnsense_version]
+
+  input = {
+    host = local.pve_host
+    file = local.opnsense_img_file
+  }
+
+  connection {
+    type        = "ssh"
+    host        = self.input.host
+    user        = "root"
+    private_key = file("~/.ssh/homelab")
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "set -e",
+      "mkdir -p /var/lib/vz/import",
+      "if [ ! -f /var/lib/vz/import/${local.opnsense_img_file} ]; then",
+      "  curl -fL --retry 3 -o /var/tmp/opnsense.img.bz2 ${local.opnsense_img_url}",
+      "  bzip2 -dc /var/tmp/opnsense.img.bz2 > /var/tmp/opnsense.img",
+      "  qemu-img convert -f raw -O qcow2 /var/tmp/opnsense.img /var/lib/vz/import/${local.opnsense_img_file}.part",
+      "  mv /var/lib/vz/import/${local.opnsense_img_file}.part /var/lib/vz/import/${local.opnsense_img_file}",
+      "  rm -f /var/tmp/opnsense.img.bz2 /var/tmp/opnsense.img",
+      "fi",
+    ]
+  }
+
+  provisioner "remote-exec" {
+    when   = destroy
+    inline = ["rm -f /var/lib/vz/import/${self.input.file}"]
+  }
 }
 
 resource "proxmox_virtual_environment_vm" "opnsense" {
@@ -60,7 +94,7 @@ resource "proxmox_virtual_environment_vm" "opnsense" {
     iothread     = true
     discard      = "on"
     size         = 16
-    import_from  = proxmox_download_file.opnsense_img.id
+    import_from  = "local:import/${terraform_data.opnsense_img.output.file}"
   }
 
   # vtnet0: LAN, the isolated lab bridge. Listed first so OPNsense's
