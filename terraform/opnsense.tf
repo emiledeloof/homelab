@@ -5,7 +5,7 @@ locals {
   # running a DHCP server; if that landed on the home LAN it would clash with
   # the Orbi. Set to true once the console setup (LAN 192.168.10.1, WAN
   # 192.168.1.108) is done.
-  opnsense_wan_connected = false
+  opnsense_wan_connected = true
 }
 
 # Nano image: preinstalled, serial console, no installer. It ships as .img.bz2,
