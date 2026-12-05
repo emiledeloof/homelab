@@ -9,4 +9,4 @@ caddy_sites:
   - domain: "pve.homelab.local"
     upstream: "192.168.1.100:8006" 
   - domain: "ha.homelab.local"
-    upstream: "192.168.1.107:8123"
+    upstream: "192.168.1.17:80"
