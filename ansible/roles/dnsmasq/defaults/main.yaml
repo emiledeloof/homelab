@@ -9,17 +9,17 @@ dnsmasq_upstream_servers:
   - 8.8.8.8
 
 # Local domain definitions
-dnsmasq_domain: "homelab.local"
+dnsmasq_domain: "homelab.internal"
 dnsmasq_expand_hosts: true
 
 # Static A/AAAA and CNAME overrides
 dnsmasq_records:
-  - { name: "homelab.local", ip: "192.168.1.106" }
-  - { name: "grafana.homelab.local", ip: "192.168.1.106" }
-  - { name: "prometheus.homelab.local", ip: "192.168.1.106" }
-  - { name: "pve.homelab.local", ip: "192.168.1.106"}
-  - { name: "ha.homelab.local", ip: "192.168.1.106"}
+  - { name: "homelab.internal", ip: "192.168.1.106" }
+  - { name: "grafana.homelab.internal", ip: "192.168.1.106" }
+  - { name: "prometheus.homelab.internal", ip: "192.168.1.106" }
+  - { name: "pve.homelab.internal", ip: "192.168.1.106"}
+  - { name: "ha.homelab.internal", ip: "192.168.1.106"}
 
 dnsmasq_cnames:
-  - { alias: "web.homelab.local", target: "homelab.local" }
-  - { alias: "monitoring.homelab.local", target: "grafana.homelab.local" }
+  - { alias: "web.homelab.internal", target: "homelab.internal" }
+  - { alias: "monitoring.homelab.internal", target: "grafana.homelab.internal" }
